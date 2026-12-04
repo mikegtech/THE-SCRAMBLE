@@ -53,7 +53,8 @@ desired["CallbackURLs"] = list(dict.fromkeys(client["CallbackURLs"] + [origin + 
 desired["LogoutURLs"] = list(dict.fromkeys(client["LogoutURLs"] + [origin + "/"]))
 if desired != before:
     (private / "hosted-workspace-client-before.json").write_text(json.dumps(before, indent=2) + "\n")
-    updated = aws("update-user-pool-client", desired)["UserPoolClient"]
+    aws("update-user-pool-client", desired)
+    updated = aws("describe-user-pool-client", identity)["UserPoolClient"]
     if any(
         set(updated.get(key, [])) != set(value) if key in ("CallbackURLs", "LogoutURLs")
         else updated.get(key) != value

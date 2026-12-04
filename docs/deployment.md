@@ -11,14 +11,21 @@ pnpm dev
 
 Open [the local workshop](http://localhost:4340/). Without AWS configuration, the site opens with a labeled synthetic snapshot. With the server running, `pnpm test` exercises the Cognito authorization contract with fixtures and checks the desktop and mobile drawer, focus, counts, and iframe persistence. Also run `pnpm check` and `pnpm build`. Install Playwright Chromium with `pnpm exec playwright install chromium` if needed.
 
-## Public snapshot on Amplify
+## Amplify preview
 
-The public demo uses the same workshop layout, simulated clock transitions, and labeled policy previews.
+The Amplify preview serves the live operator workspace at `/` and the anonymous policy walkthrough at `/snapshot/`. Sign in to the workspace through Cognito, then select **Chat** to open Quick Chat. The snapshot uses its own browser clock.
+
+After provisioning the AWS workshop and web Lambda below, configure the existing preview, rebuild the Lambda with the private proxy settings, then deploy the Amplify package. Use Node 24 and the authorized AWS profile throughout.
 
 ```sh
-pnpm exec vite build --config preview/vite.config.ts
-aws amplifygen3 deploy --app the-scramble-judge-desk --prebuilt .scramble-private/static-site
+python3 infra/amplify/configure.py --profile <profile>
+python3 infra/web/package.py
+SCRAMBLE_DEPLOY_PROFILE=<profile> python3 infra/web/deploy.py
+node infra/amplify/build.mjs
+aws --profile <profile> amplifygen3 deploy --app the-scramble-judge-desk --env preview --prebuilt .scramble-private/amplify-site
 ```
+
+The configuration command gets the exact Amplify origin, registers its Cognito callback, and stores the proxy key privately. The Lambda requires that key before treating a request as coming through Amplify. Both HTTPS hosts keep independent session cookies.
 
 ## Authorized AWS demo
 
@@ -39,7 +46,7 @@ SCRAMBLE_DEPLOY_PROFILE=<profile> python3 infra/web/deploy.py
 SCRAMBLE_AWS_PROFILE=<profile> python3 infra/identity/allow_hosted_origin.py <https-origin>
 ```
 
-Pass the origin from `.scramble-private/web-host.json` to the last command. The hosted workspace uses a dedicated Lambda and stores opaque login sessions in its process memory. A cold start or redeploy can require signing in again. The DynamoDB workshop clock persists across deployments. The public Amplify snapshot is deployed separately.
+Pass the Lambda origin from `.scramble-private/web-host.json` to the last command if you also want direct sign-in there. The hosted workspace stores short-lived OAuth transactions and opaque operator sessions under distinct DynamoDB key prefixes. Its role can access only those prefixes. The workshop clock lives in its own record and persists across deployments.
 
 ### OAuth troubleshooting
 

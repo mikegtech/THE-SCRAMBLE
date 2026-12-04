@@ -1,26 +1,12 @@
 import { createHash, randomBytes } from 'node:crypto'
 import { createRemoteJWKSet, jwtVerify } from 'jose'
+import { deleteAuthRecord, epochSeconds, readAuthRecord, writeAuthRecord } from './identity-store.ts'
 
 export interface Operator {
   subject: string
   quickUserArn: string
 }
 
-interface LoginRequest {
-  state: string
-  nonce: string
-  verifier: string
-  expiresAt: number
-}
-
-interface OperatorSession {
-  operator: Operator
-  expiresAt: number
-}
-
-// The demo runs in one persistent Node process. Cookies carry opaque handles.
-const pending = new Map<string, LoginRequest>()
-const sessions = new Map<string, OperatorSession>()
 const jwks = new Map<string, ReturnType<typeof createRemoteJWKSet>>()
 const loginCookie = 'scramble_login'
 const sessionCookie = 'scramble_session'
@@ -28,28 +14,27 @@ const loginSeconds = 300
 const sessionSeconds = 3600
 const callbackPath = '/api/auth/callback'
 
-function readConfig() {
+export function matchedWorkspaceOrigin(request: Request, fallbackOrigin?: string) {
+  const { origin, protocol, hostname } = new URL(request.url)
+  const primary = process.env.SCRAMBLE_APP_ORIGIN ?? fallbackOrigin
+  if (origin !== primary && origin !== process.env.SCRAMBLE_PROXY_ORIGIN) return
+  if (protocol === 'https:' || (protocol === 'http:' && hostname === 'localhost')) return origin
+}
+
+function readConfig(request: Request) {
+  const origin = matchedWorkspaceOrigin(request)
   const {
-    SCRAMBLE_APP_ORIGIN: origin,
     SCRAMBLE_COGNITO_ISSUER: issuer,
     SCRAMBLE_COGNITO_LOGIN_ORIGIN: loginOrigin,
     SCRAMBLE_COGNITO_CLIENT_ID: clientId,
     SCRAMBLE_OPERATOR_SUBJECT: allowedSubject,
     SCRAMBLE_QUICK_USER_ARN: quickUserArn,
   } = process.env
-  if (!origin || !issuer || !loginOrigin || !clientId || !allowedSubject || !quickUserArn) return
-  try {
-    const url = new URL(origin)
-    const validOrigin = url.origin === origin
-      && (url.protocol === 'https:' || (url.protocol === 'http:' && url.hostname === 'localhost'))
-    if (!validOrigin
-      || !/^https:\/\/cognito-idp\.us-east-1\.amazonaws\.com\/us-east-1_[A-Za-z0-9]+$/.test(issuer)
-      || !/^https:\/\/[a-z0-9-]+\.auth\.us-east-1\.amazoncognito\.com$/.test(loginOrigin)
-      || !/^[a-z0-9]+$/.test(clientId)
-      || !/^arn:aws:quicksight:us-east-1:\d{12}:user\/[^\s]+$/.test(quickUserArn)) return
-  } catch {
-    return
-  }
+  if (!origin || !issuer || !loginOrigin || !clientId || !allowedSubject || !quickUserArn
+    || !/^https:\/\/cognito-idp\.us-east-1\.amazonaws\.com\/us-east-1_[A-Za-z0-9]+$/.test(issuer)
+    || !/^https:\/\/[a-z0-9-]+\.auth\.us-east-1\.amazoncognito\.com$/.test(loginOrigin)
+    || !/^[a-z0-9]+$/.test(clientId)
+    || !/^arn:aws:quicksight:us-east-1:\d{12}:user\/[^\s]+$/.test(quickUserArn)) return
   return { origin, issuer, loginOrigin, clientId, allowedSubject, quickUserArn }
 }
 
@@ -79,41 +64,38 @@ function token() {
   return randomBytes(32).toString('base64url')
 }
 
-function expireOld<T extends { expiresAt: number }>(entries: Map<string, T>, now: number) {
-  for (const [id, entry] of entries) {
-    if (entry.expiresAt <= now) entries.delete(id)
-  }
+function recordKey(kind: 'oauth' | 'operator', origin: string, handle: string) {
+  const hash = createHash('sha256').update(origin + '\0' + handle).digest('hex')
+  return kind + '#' + hash
 }
 
 function unavailable() {
   return Response.json({ error: 'Cognito sign-in is unavailable.' }, { status: 503, headers: headers() })
 }
 
-export function getOperator(request: Request): Operator | undefined {
-  const config = readConfig()
+export async function getOperator(request: Request): Promise<Operator | undefined> {
+  const config = readConfig(request)
   const id = readCookie(request, sessionCookie)
-  if (!config || !id || new URL(request.url).origin !== config.origin) return
-  const session = sessions.get(id)
-  if (!session) return
-  if (session.expiresAt <= Date.now()) {
-    sessions.delete(id)
-    return
+  if (!config || !id) return
+  const session = await readAuthRecord(recordKey('operator', config.origin, id))
+  if (session?.kind === 'operator' && session.subject === config.allowedSubject) {
+    return { subject: session.subject, quickUserArn: config.quickUserArn }
   }
-  return session.operator
 }
 
-export function beginSignIn(request: Request) {
-  const config = readConfig()
-  if (!config || new URL(request.url).origin !== config.origin) return unavailable()
+export async function beginSignIn(request: Request) {
+  const config = readConfig(request)
+  if (!config) return unavailable()
 
-  const now = Date.now()
-  expireOld(pending, now)
-  expireOld(sessions, now)
   const previous = readCookie(request, loginCookie)
-  if (previous) pending.delete(previous)
   const id = token()
-  const login = { state: token(), nonce: token(), verifier: token(), expiresAt: now + loginSeconds * 1000 }
-  pending.set(id, login)
+  const login = { state: token(), nonce: token(), verifier: token(), expiresAt: epochSeconds() + loginSeconds }
+  try {
+    if (previous) await deleteAuthRecord(recordKey('oauth', config.origin, previous))
+    await writeAuthRecord(recordKey('oauth', config.origin, id), { kind: 'oauth', ...login })
+  } catch {
+    return unavailable()
+  }
 
   const url = new URL('/oauth2/authorize', config.loginOrigin)
   url.search = new URLSearchParams({
@@ -130,21 +112,21 @@ export function beginSignIn(request: Request) {
 }
 
 export async function finishSignIn(request: Request) {
-  const config = readConfig()
+  const config = readConfig(request)
   const url = new URL(request.url)
-  if (!config || url.origin !== config.origin) return unavailable()
+  if (!config) return unavailable()
 
   const id = readCookie(request, loginCookie)
-  const login = id && pending.get(id)
-  if (id) pending.delete(id)
-
   const clearAttempt = cookie(config.origin, loginCookie, '', 0)
   const failed = () => redirect('/?auth=failed', clearAttempt)
   const code = url.searchParams.get('code')
-  if (!login || login.expiresAt <= Date.now() || !code
-    || url.searchParams.has('error') || url.searchParams.get('state') !== login.state) return failed()
+  if (!id) return failed()
 
   try {
+    const login = await readAuthRecord(recordKey('oauth', config.origin, id), true)
+    if (login?.kind !== 'oauth' || !code || url.searchParams.has('error')
+      || url.searchParams.get('state') !== login.state) return failed()
+
     const response = await fetch(new URL('/oauth2/token', config.loginOrigin), {
       method: 'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
@@ -177,37 +159,47 @@ export async function finishSignIn(request: Request) {
       return failed()
     }
 
-    const previous = readCookie(request, sessionCookie)
-    if (previous) sessions.delete(previous)
-    const sessionId = token()
-    const expiresAt = Math.min((payload.exp ?? 0) * 1000, Date.now() + sessionSeconds * 1000)
-    const seconds = Math.floor((expiresAt - Date.now()) / 1000)
+    const now = epochSeconds()
+    const expiresAt = Math.min(payload.exp ?? 0, now + sessionSeconds)
+    const seconds = expiresAt - now
     if (seconds <= 0) return failed()
-    sessions.set(sessionId, { operator: { subject: payload.sub, quickUserArn: config.quickUserArn }, expiresAt })
+    const previous = readCookie(request, sessionCookie)
+    if (previous) await deleteAuthRecord(recordKey('operator', config.origin, previous))
+    const sessionId = token()
+    await writeAuthRecord(recordKey('operator', config.origin, sessionId), {
+      kind: 'operator', subject: config.allowedSubject, expiresAt,
+    })
     return redirect('/', clearAttempt, cookie(config.origin, sessionCookie, sessionId, seconds))
   } catch {
     return failed()
   }
 }
 
-export function readSession(request: Request) {
-  return Response.json({
-    authenticated: Boolean(getOperator(request)),
-    configured: Boolean(readConfig()),
-  }, { headers: headers() })
+export async function readSession(request: Request) {
+  try {
+    return Response.json({
+      authenticated: Boolean(await getOperator(request)),
+      configured: Boolean(readConfig(request)),
+    }, { headers: headers() })
+  } catch {
+    return unavailable()
+  }
 }
 
-export function endSession(request: Request) {
-  const config = readConfig()
-  if (!config || new URL(request.url).origin !== config.origin
-    || request.headers.get('origin') !== config.origin) {
+export async function endSession(request: Request) {
+  const config = readConfig(request)
+  if (!config || request.headers.get('origin') !== config.origin) {
     return Response.json({ error: 'Sign-out requires the configured app origin.' }, {
       status: 403, headers: headers(),
     })
   }
 
   const id = readCookie(request, sessionCookie)
-  if (id) sessions.delete(id)
+  try {
+    if (id) await deleteAuthRecord(recordKey('operator', config.origin, id))
+  } catch {
+    return unavailable()
+  }
   const responseHeaders = headers()
   responseHeaders.append('Set-Cookie', cookie(config.origin, sessionCookie, '', 0))
   const logout = new URL('/logout', config.loginOrigin)

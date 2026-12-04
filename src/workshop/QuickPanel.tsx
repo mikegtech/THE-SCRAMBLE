@@ -1,11 +1,12 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { firstQuestion, followUpQuestion, type SessionStatus } from '../contract'
 import './quick-panel.css'
 
 type Connection = 'idle' | 'opening' | 'frame' | 'ready' | 'unconfirmed' | 'error'
 const nativeQuick = 'https://quicksight.aws.amazon.com/'
 
-export function QuickPanel({ signedIn, status, live, quickUrl }: {
+export function QuickPanel({ open, signedIn, status, live, quickUrl }: {
+  open: boolean
   signedIn: boolean
   status: SessionStatus
   live: boolean
@@ -24,7 +25,7 @@ export function QuickPanel({ signedIn, status, live, quickUrl }: {
     window.clearTimeout(timer.current)
   }, [])
 
-  async function openChat() {
+  const openChat = useCallback(async () => {
     const container = mount.current
     if (!signedIn || !container || attempt.current) return
     const request = new AbortController()
@@ -83,7 +84,11 @@ export function QuickPanel({ signedIn, status, live, quickUrl }: {
       window.clearTimeout(timer.current)
       if (!request.signal.aborted) setConnection('error')
     }
-  }
+  }, [signedIn])
+
+  useEffect(() => {
+    if (open) void openChat()
+  }, [open, openChat])
 
   async function copyQuestion() {
     try {
@@ -98,7 +103,6 @@ export function QuickPanel({ signedIn, status, live, quickUrl }: {
     <section className="scramble-quick" aria-label="Scramble Desk">
       <div className="scramble-quick-toolbar">
         <p><strong>Scramble Desk</strong><span>Amazon Quick · Standby policy SB-01</span></p>
-        {signedIn && connection === 'idle' && <button type="button" onClick={() => void openChat()}>Open Quick Chat</button>}
         {!signedIn && <a href="/api/auth/login">Sign in to open Quick Chat</a>}
       </div>
       {connection !== 'idle' && connection !== 'ready' && <p className="scramble-quick-state" role="status">

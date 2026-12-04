@@ -66,7 +66,6 @@ try {
   await chatButton.click()
   await dialog.waitFor()
   assert.ok(await dialog.getByText(firstQuestion, { exact: true }).isVisible())
-  await dialog.getByRole('button', { name: 'Open Quick Chat' }).click()
   const iframe = dialog.locator('iframe[title="Quick fixture conversation"]')
   await iframe.waitFor()
   await iframe.evaluate(element => { globalThis.firstWorkshopFrame = element })

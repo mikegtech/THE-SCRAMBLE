@@ -1,0 +1,12 @@
+{
+  "name": "the-scramble-judge-desk",
+  "deploy": {
+    "install": "pnpm install --frozen-lockfile",
+    "build": "node infra/amplify/build.mjs",
+    "output_directory": ".scramble-private/amplify-site"
+  },
+  "routes": {
+    "/snapshot": { "to": "/snapshot/", "status": 308 },
+    "/snapshot/": { "to": "/snapshot/index.html" }
+  }
+}

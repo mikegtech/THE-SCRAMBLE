@@ -1,6 +1,6 @@
 # THE SCRAMBLE
 
-[Open the public Amplify demo](https://preview-fw54--the-scramble-judge-desk.amplify.app/). The hosted preview labels both policy answers as snapshots.
+[Open the operator workspace](https://preview-fw54--the-scramble-judge-desk.amplify.app/) for Cognito sign-in and embedded Quick Chat. The [public snapshot walkthrough](https://preview-fw54--the-scramble-judge-desk.amplify.app/snapshot/) shows both policy decisions without sign-in.
 
 A re:Invent workshop standby desk. It shows when a physically empty chair becomes a seat someone in the standby line can use.
 

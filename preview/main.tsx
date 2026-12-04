@@ -36,7 +36,7 @@ function SnapshotDemo() {
     onAdvance={advance}
     statusLabel="Snapshot demo"
     identityContent={<button className="scramble-identity" type="button" onClick={reset}>Reset demo</button>}
-    chatContent={<section className="scramble-quick" aria-label="Snapshot policy preview">
+    chatContent={() => <section className="scramble-quick" aria-label="Snapshot policy preview">
       <div className="scramble-quick-toolbar">
         <p><strong>Snapshot policy preview</strong><span>Synthetic workshop record · Standby policy SB-01</span></p>
       </div>

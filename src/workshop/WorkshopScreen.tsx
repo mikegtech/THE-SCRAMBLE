@@ -7,7 +7,7 @@ interface WorkshopScreenProps {
   isSignedIn: boolean
   isAdvancing: boolean
   onAdvance: () => void
-  chatContent: ReactNode
+  chatContent: (open: boolean) => ReactNode
   identityContent?: ReactNode
   statusLabel?: string
   error?: string
@@ -231,7 +231,7 @@ export function WorkshopScreen({
           <div><span>Workshop</span><strong>{status.sessionId}</strong></div>
           <time dateTime={status.demoTime}>{timeLabel}</time>
         </div>
-        <div className="scramble-chat-content">{chatContent}</div>
+        <div className="scramble-chat-content">{chatContent(chatOpen)}</div>
       </dialog>
     </div>
   )

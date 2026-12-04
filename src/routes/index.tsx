@@ -10,6 +10,7 @@ interface WorkspaceView {
   status: SessionStatus
   live: boolean
   quickUrl?: string
+  snapshotUrl?: string
 }
 
 function Workshop() {
@@ -71,9 +72,12 @@ function Workshop() {
   }
 
   const signedIn = Boolean(identity?.authenticated)
-  const identityContent = signedIn
-    ? <button className="scramble-identity" type="button" onClick={() => void signOut()}>Sign out</button>
-    : identity && <a className="scramble-identity" href="/api/auth/login">Operator sign-in</a>
+  const identityContent = <>
+    {state.snapshotUrl && <a className="scramble-identity" href={state.snapshotUrl}>Snapshot demo</a>}
+    {signedIn
+      ? <button className="scramble-identity" type="button" onClick={() => void signOut()}>Sign out</button>
+      : identity && <a className="scramble-identity" href="/api/auth/login">Operator sign-in</a>}
+  </>
 
   return <WorkshopScreen
     status={state.status}
@@ -83,6 +87,6 @@ function Workshop() {
     statusLabel={state.live ? 'Live workshop record' : 'Workshop snapshot'}
     error={error}
     identityContent={identityContent}
-    chatContent={<QuickPanel signedIn={signedIn} status={state.status} live={state.live} quickUrl={state.quickUrl} />}
+    chatContent={open => <QuickPanel open={open} signedIn={signedIn} status={state.status} live={state.live} quickUrl={state.quickUrl} />}
   />
 }

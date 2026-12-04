@@ -31,7 +31,7 @@ An empty chair describes the room. An available seat describes the room, the pol
 
 ## Related
 
-- [Public Amplify snapshot demo](https://preview-fw54--the-scramble-judge-desk.amplify.app/)
+- [Public Amplify snapshot demo](https://preview-fw54--the-scramble-judge-desk.amplify.app/snapshot/)
 
 - [Public source repository](https://github.com/mikegtech/THE-SCRAMBLE)
 - [Standby policy SB-01](standby-runbook.md)
