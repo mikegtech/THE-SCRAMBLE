@@ -21,15 +21,18 @@ function Workshop() {
   useEffect(() => {
     const controller = new AbortController()
     const options = { signal: controller.signal, cache: 'no-store' } as const
+    async function readBoot(path: string, errorMessage: string) {
+      let response = await fetch(path, options)
+      if (response.status === 429) {
+        await new Promise(resolve => setTimeout(resolve, 400))
+        response = await fetch(path, options)
+      }
+      if (!response.ok) throw new Error(errorMessage)
+      return response.json()
+    }
     void Promise.allSettled([
-      fetch('/api/auth/session', options).then(response => {
-        if (!response.ok) throw new Error('Sign-in check failed')
-        return response.json()
-      }),
-      fetch('/api/workshop', options).then(response => {
-        if (!response.ok) throw new Error('Workshop read failed')
-        return response.json()
-      }),
+      readBoot('/api/auth/session', 'Sign-in check failed'),
+      readBoot('/api/workshop', 'Workshop read failed'),
     ]).then(([session, workshop]) => {
       if (controller.signal.aborted) return
       if (session.status === 'fulfilled') setIdentity(session.value)

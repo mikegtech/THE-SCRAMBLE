@@ -29,6 +29,18 @@ aws amplifygen3 deploy --app the-scramble-judge-desk --prebuilt .scramble-privat
 5. Load the private identity environment and use the authorized AWS profile. Run `python3 scripts/quick-agent.py setup` then `python3 scripts/quick-agent.py attach`. The script creates Scramble Desk and attaches Workshop Status OAuth. The [standby runbook](standby-runbook.md) is represented in the [published agent instructions](scramble-desk-instructions.md) and can be added as an agent document.
 6. Set `SCRAMBLE_WORKSHOP_FUNCTION_NAME` and `SCRAMBLE_QUICK_AGENT_ID` from the private deployment outputs. Start the local app with the same AWS profile for IAM Lambda invocation and the Quick registered-user embed API. Sign in through Cognito and confirm the live clock is at 4:03 p.m.
 
+### Hosted workspace
+
+With the workshop backend, registered Quick user, and Cognito workspace client already provisioned, build and deploy the server package. Use the authorized AWS profile for both deployment and OAuth registration.
+
+```sh
+python3 infra/web/package.py
+SCRAMBLE_DEPLOY_PROFILE=<profile> python3 infra/web/deploy.py
+SCRAMBLE_AWS_PROFILE=<profile> python3 infra/identity/allow_hosted_origin.py <https-origin>
+```
+
+Pass the origin from `.scramble-private/web-host.json` to the last command. The hosted workspace uses a dedicated Lambda and stores opaque login sessions in its process memory. A cold start or redeploy can require signing in again. The DynamoDB workshop clock persists across deployments. The public Amplify snapshot is deployed separately.
+
 ### OAuth troubleshooting
 
 Quick’s custom connector attempted a resource-bound OAuth token exchange that remained unverified. A separate confidential authorization with the workshop read scope verified both MCP reads. We detached an experimental Cognito V2 scope trigger after a workspace callback regression and verified managed login again. The trigger source and rollback command are retained for diagnosis. The API checks the issuer, client, subject, token type, and workshop read scope.
