@@ -86,7 +86,7 @@ metadata_url = urllib.parse.urljoin(endpoint, "/.well-known/oauth-protected-reso
 with urllib.request.urlopen(metadata_url, timeout=15) as response:
     assert response.status == 200
     metadata = json.load(response)
-    assert metadata["resource"] == endpoint and metadata["scopes_supported"] == ["scramble-workshop/read"]
+    assert metadata["resource"] == endpoint and metadata["scopes_supported"] == ["openid", endpoint + "/read"]
 print("OAuth endpoint rejects anonymous MCP and publishes protected-resource metadata.")
 if not token:
     if options.exercise_clock:

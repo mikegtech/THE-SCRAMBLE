@@ -168,9 +168,6 @@
           },
           "Audience": [
             {
-              "Ref": "OAuthClientId"
-            },
-            {
               "Fn::Sub": "${WorkshopApi.ApiEndpoint}/mcp"
             }
           ]
@@ -209,7 +206,7 @@
           "Ref": "WorkshopJwt"
         },
         "AuthorizationScopes": [
-          "scramble-workshop/read"
+          {"Fn::Sub": "${WorkshopApi.ApiEndpoint}/mcp/read"}
         ]
       }
     },
@@ -228,7 +225,7 @@
           "Ref": "WorkshopJwt"
         },
         "AuthorizationScopes": [
-          "scramble-workshop/read"
+          {"Fn::Sub": "${WorkshopApi.ApiEndpoint}/mcp/read"}
         ]
       }
     },
@@ -247,7 +244,7 @@
           "Ref": "WorkshopJwt"
         },
         "AuthorizationScopes": [
-          "scramble-workshop/read"
+          {"Fn::Sub": "${WorkshopApi.ApiEndpoint}/mcp/read"}
         ]
       }
     },

@@ -15,11 +15,11 @@ START_TIME = "16:03"
 ADVANCED_TIME = "16:06"
 PROTOCOLS = ("2025-11-25", "2025-06-18", "2025-03-26")
 TOOL_NAME = "get_session_status"
-READ_SCOPE = "scramble-workshop/read"
 OAUTH_ISSUER = os.getenv("WORKSHOP_OAUTH_ISSUER", "")
 OAUTH_CLIENT = os.getenv("WORKSHOP_OAUTH_CLIENT", "")
 OAUTH_SUBJECT = os.getenv("WORKSHOP_OAUTH_SUBJECT", "")
 RESOURCE_URL = os.getenv("WORKSHOP_RESOURCE_URL", "")
+READ_SCOPE = RESOURCE_URL + "/read"
 API_DOMAIN = urlparse(RESOURCE_URL).netloc
 METADATA_PATH = "/.well-known/oauth-protected-resource"
 QUICK_ORIGINS = {
@@ -113,7 +113,7 @@ def remote_request(event):
         return http(200, {
             "resource": RESOURCE_URL,
             "authorization_servers": [OAUTH_ISSUER],
-            "scopes_supported": [READ_SCOPE],
+            "scopes_supported": ["openid", READ_SCOPE],
             "bearer_methods_supported": ["header"],
         })
     if not authorized_operator(context):
