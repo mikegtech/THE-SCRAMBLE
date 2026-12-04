@@ -16,7 +16,7 @@ We built the workspace in TanStack Start and TypeScript with Amazon Cognito mana
 
 ## Verification
 
-A browser signed in through Cognito managed login using authorization code and PKCE. The authenticated MCP test verified both clock states and matched two distinct read receipts in CloudWatch. Anonymous discovery and public clock updates were denied. Scramble Desk was published, and the Quick connector's token exchange was still pending at the evidence cutoff. The two policy screenshots are labeled snapshot previews.
+A browser signed in through Cognito managed login using authorization code and PKCE. The authenticated MCP test verified both clock states and matched two distinct read receipts in CloudWatch. Anonymous discovery and public clock updates were denied. We published Scramble Desk. Quick’s connector did not finish its OAuth token exchange during the demo window. Both decisions were verified against the authenticated workshop tool. The two policy screenshots are labeled snapshot previews.
 
 ## What we learned
 

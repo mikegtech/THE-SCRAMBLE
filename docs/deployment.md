@@ -22,7 +22,7 @@ Open [the local workshop](http://localhost:4340/). Without AWS configuration, th
 
 ### OAuth troubleshooting
 
-If Quick requests only `openid`, the scoped Cognito V2 pre-token-generation trigger can add `scramble-workshop/read` to the access token for the dedicated connector client and mapped operator. The API still checks the issuer, client, subject, token type, and workshop read scope. To attach the trigger to the dedicated demo pool, run `python3 infra/identity/deploy_quick_scope_trigger.py`. Use `--rollback` to restore that pool’s earlier trigger configuration.
+Quick’s custom connector attempted a resource-bound OAuth token exchange that remained unverified. A separate confidential authorization with the workshop read scope verified both MCP reads. We detached an experimental Cognito V2 scope trigger after a workspace callback regression and verified managed login again. The trigger source and rollback command are retained for diagnosis. The API checks the issuer, client, subject, token type, and workshop read scope.
 
 ## Judge walkthrough
 
