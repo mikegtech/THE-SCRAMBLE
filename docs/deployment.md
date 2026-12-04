@@ -20,6 +20,10 @@ Open [the local workshop](http://localhost:4340/). Without AWS configuration, th
 5. Load the private identity environment and use the authorized AWS profile. Run `python3 scripts/quick-agent.py setup` then `python3 scripts/quick-agent.py attach`. The script creates Scramble Desk and attaches Workshop Status OAuth. The [standby runbook](standby-runbook.md) is represented in the [published agent instructions](scramble-desk-instructions.md) and can be added as an agent document.
 6. Set `SCRAMBLE_WORKSHOP_FUNCTION_NAME` and `SCRAMBLE_QUICK_AGENT_ID` from the private deployment outputs. Start the local app with the same AWS profile for IAM Lambda invocation and the Quick registered-user embed API. Sign in through Cognito and confirm the live clock is at 4:03 p.m.
 
+### OAuth troubleshooting
+
+If Quick requests only `openid`, the scoped Cognito V2 pre-token-generation trigger can add `scramble-workshop/read` to the access token for the dedicated connector client and mapped operator. The API still checks the issuer, client, subject, token type, and workshop read scope. To attach the trigger to the dedicated demo pool, run `python3 infra/identity/deploy_quick_scope_trigger.py`. Use `--rollback` to restore that pool’s earlier trigger configuration.
+
 ## Judge walkthrough
 
 1. Ask **There are 18 empty chairs. Can I let the standby line in?** in Scramble Desk.
