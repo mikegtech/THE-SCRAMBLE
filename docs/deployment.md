@@ -1,0 +1,36 @@
+# Run and verify THE SCRAMBLE
+
+## Local preview
+
+Use Node 24 and pnpm.
+
+```sh
+pnpm install --frozen-lockfile
+pnpm dev
+```
+
+Open [the local workshop](http://localhost:4340/). Without AWS configuration, the site opens with a labeled synthetic snapshot. With the server running, `pnpm test` exercises the Cognito authorization contract with fixtures and checks the desktop and mobile drawer, focus, counts, and iframe persistence. Also run `pnpm check` and `pnpm build`. Install Playwright Chromium with `pnpm exec playwright install chromium` if needed.
+
+## Authorized AWS demo
+
+1. Provide the approved registered Quick user ARN as the private `SCRAMBLE_QUICK_USER_ARN` value. Run `python3 infra/identity/provision.py` with `SCRAMBLE_AWS_PROFILE` set to the authorized profile. It creates the dedicated Cognito pool, workspace app client, managed login, and demo operator. Keep the generated `.scramble-private/identity.env` and operator credential file local.
+2. Set `SCRAMBLE_QUICK_REDIRECT_URI` to the exact callback shown in the Quick connector wizard and provision the separate confidential client with `python3 infra/identity/provision_quick_connector.py`. The generated handoff includes the Authorization URL, Token URL, Client ID, secret, and dedicated scope.
+3. Deploy the workshop in `us-east-1` with `python3 infra/workshop/deploy.py --profile <profile>`. The deploy script writes the endpoint and resource references under `.scramble-private/`. Use the secure MCP endpoint from that handoff.
+4. In Quick, create **Workshop Status** through **Customize → Connectors → Create → Model Context Protocol (MCP)**. Choose **Public network**, then **User authentication (OAuth)**. Use the private connector values and scope `scramble-workshop/read` if prompted. Sign in as the approved operator. Enable only `get_session_status` in Permissions.
+5. Load the private identity environment and use the authorized AWS profile. Run `python3 scripts/quick-agent.py setup` then `python3 scripts/quick-agent.py attach`. The script creates Scramble Desk and attaches Workshop Status. The [standby runbook](standby-runbook.md) is represented in the [published agent instructions](scramble-desk-instructions.md) and can be added as an agent document.
+6. Set `SCRAMBLE_WORKSHOP_FUNCTION_NAME` and `SCRAMBLE_QUICK_AGENT_ID` from the private deployment outputs. Start the local app with the same AWS profile for IAM Lambda invocation and the Quick registered-user embed API. Sign in through Cognito and confirm the live clock is at 4:03 p.m.
+
+## Judge walkthrough
+
+1. Ask **There are 18 empty chairs. Can I let the standby line in?** in Scramble Desk.
+2. Return to the signed-in workshop and select **Advance to 4:06**. If the drawer is open, close it to reach the clock. Reopening it keeps the same Quick iframe mounted.
+3. Ask **What about now?** in the same conversation. Use **Copy question** and **Open in Quick** if the embed fails to show a reply.
+4. Match both displayed receipts to their CloudWatch reads. Store the two receipts in the ignored `.scramble-private/native-quick-receipts.json` file with `first` and `second` keys. Run `python3 scripts/verify-quick-reads.py` under the authorized AWS profile.
+
+Cognito uses authorization code, S256 PKCE, state and nonce. A verified subject maps to one approved registered Quick user server-side. The loopback process stores opaque sessions in memory. The workshop holds its clock in a DynamoDB record. The application can advance it using IAM-authenticated Lambda invocation. The external MCP connector reads synthetic status and never advances the clock.
+
+## Related
+
+- [THE SCRAMBLE overview](../README.md)
+- [Builder Center submission](builder-center.md)
+- [AWS MCP connector setup](https://docs.aws.amazon.com/quick/latest/userguide/mcp-integration.html)

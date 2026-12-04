@@ -1,0 +1,85 @@
+import { createFileRoute } from '@tanstack/react-router'
+import { useEffect, useState } from 'react'
+import { initialStatus, type SessionStatus } from '../contract'
+import { QuickPanel } from '../workshop/QuickPanel'
+import { WorkshopScreen } from '../workshop/WorkshopScreen'
+
+export const Route = createFileRoute('/')({ component: Workshop })
+
+interface WorkspaceView {
+  status: SessionStatus
+  live: boolean
+  quickUrl?: string
+}
+
+function Workshop() {
+  const [state, setState] = useState<WorkspaceView>({ status: initialStatus, live: false })
+  const [identity, setIdentity] = useState<{ authenticated: boolean; configured?: boolean } | null>(null)
+  const [advancing, setAdvancing] = useState(false)
+  const [error, setError] = useState('')
+
+  useEffect(() => {
+    const controller = new AbortController()
+    const options = { signal: controller.signal, cache: 'no-store' } as const
+    void Promise.allSettled([
+      fetch('/api/auth/session', options).then(response => {
+        if (!response.ok) throw new Error('Sign-in check failed')
+        return response.json()
+      }),
+      fetch('/api/workshop', options).then(response => {
+        if (!response.ok) throw new Error('Workshop read failed')
+        return response.json()
+      }),
+    ]).then(([session, workshop]) => {
+      if (controller.signal.aborted) return
+      if (session.status === 'fulfilled') setIdentity(session.value)
+      else setIdentity({ authenticated: false })
+      if (workshop.status === 'fulfilled') setState(workshop.value)
+      else setError('The workshop record is unavailable. Showing the starting snapshot.')
+    })
+    return () => controller.abort()
+  }, [])
+
+  async function advance() {
+    if (!identity?.authenticated || advancing || state.status.demoTime === '16:06') return
+    setError('')
+    setAdvancing(true)
+    try {
+      const response = await fetch('/api/workshop', { method: 'POST' })
+      const result = await response.json()
+      if (!response.ok) throw new Error(result.error)
+      setState(result)
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : 'Clock update could not be confirmed.')
+    } finally {
+      setAdvancing(false)
+    }
+  }
+
+  async function signOut() {
+    try {
+      const response = await fetch('/api/auth/logout', { method: 'POST' })
+      if (!response.ok) throw new Error('Sign-out failed')
+      const result = await response.json()
+      window.location.assign(result.signOutUrl ?? '/')
+    } catch {
+      setError('Sign-out could not be confirmed.')
+    }
+  }
+
+  const signedIn = Boolean(identity?.authenticated)
+  const identityContent = signedIn
+    ? <button className="scramble-identity" type="button" onClick={() => void signOut()}>Sign out</button>
+    : identity && <a className="scramble-identity" href="/api/auth/login">Operator sign-in</a>
+
+  return <WorkshopScreen
+    status={state.status}
+    isSignedIn={signedIn}
+    isAdvancing={advancing}
+    onAdvance={() => void advance()}
+    statusLabel={state.live ? 'Live workshop record' : 'Workshop snapshot'}
+    error={error}
+    identityContent={identityContent}
+    chatContent={<QuickPanel signedIn={signedIn} status={state.status} live={state.live} quickUrl={state.quickUrl} />}
+  />
+}

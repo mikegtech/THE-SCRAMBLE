@@ -1,0 +1,33 @@
+{
+  "name": "the-scramble",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@10.17.1",
+  "engines": { "node": ">=24" },
+  "scripts": {
+    "dev": "vite --host localhost --port 4340 --strictPort",
+    "build": "vite build",
+    "check": "tsc --noEmit",
+    "test": "node --test test/*.test.mjs && node test/workshop-browser.mjs"
+  },
+  "dependencies": {
+    "@aws-sdk/client-lambda": "3.1183.0",
+    "@aws-sdk/client-quicksight": "3.1183.0",
+    "@tanstack/react-router": "1.170.46",
+    "@tanstack/react-start": "1.170.0",
+    "amazon-quicksight-embedding-sdk": "2.12.1",
+    "jose": "6.2.19",
+    "react": "19.2.3",
+    "react-dom": "19.2.3"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.4",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.2.3",
+    "@vitejs/plugin-react": "6.3.1",
+    "playwright": "1.59.0",
+    "typescript": "7.0.2",
+    "vite": "8.4.1"
+  }
+}

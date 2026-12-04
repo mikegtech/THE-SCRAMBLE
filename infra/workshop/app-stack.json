@@ -1,0 +1,331 @@
+{
+  "AWSTemplateFormatVersion": "2010-09-09",
+  "Description": "THE-SCRAMBLE workshop state and operator-scoped remote MCP",
+  "Resources": {
+    "WorkshopState": {
+      "Type": "AWS::DynamoDB::Table",
+      "Properties": {
+        "BillingMode": "PAY_PER_REQUEST",
+        "AttributeDefinitions": [
+          {
+            "AttributeName": "sessionId",
+            "AttributeType": "S"
+          }
+        ],
+        "KeySchema": [
+          {
+            "AttributeName": "sessionId",
+            "KeyType": "HASH"
+          }
+        ]
+      }
+    },
+    "WorkshopLogs": {
+      "Type": "AWS::Logs::LogGroup",
+      "Properties": {
+        "LogGroupName": {
+          "Fn::Sub": "/aws/lambda/${AWS::StackName}"
+        },
+        "RetentionInDays": 7
+      }
+    },
+    "WorkshopRole": {
+      "Type": "AWS::IAM::Role",
+      "Properties": {
+        "AssumeRolePolicyDocument": {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Principal": {
+                "Service": "lambda.amazonaws.com"
+              },
+              "Action": "sts:AssumeRole"
+            }
+          ]
+        },
+        "Policies": [
+          {
+            "PolicyName": "workshop-single-record",
+            "PolicyDocument": {
+              "Version": "2012-10-17",
+              "Statement": [
+                {
+                  "Effect": "Allow",
+                  "Action": [
+                    "dynamodb:GetItem",
+                    "dynamodb:UpdateItem"
+                  ],
+                  "Resource": {
+                    "Fn::GetAtt": [
+                      "WorkshopState",
+                      "Arn"
+                    ]
+                  },
+                  "Condition": {
+                    "ForAllValues:StringEquals": {
+                      "dynamodb:LeadingKeys": [
+                        "reinvent-workshop"
+                      ]
+                    }
+                  }
+                },
+                {
+                  "Effect": "Allow",
+                  "Action": [
+                    "logs:CreateLogStream",
+                    "logs:PutLogEvents"
+                  ],
+                  "Resource": {
+                    "Fn::GetAtt": [
+                      "WorkshopLogs",
+                      "Arn"
+                    ]
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "WorkshopFunction": {
+      "Type": "AWS::Lambda::Function",
+      "Properties": {
+        "FunctionName": {
+          "Ref": "AWS::StackName"
+        },
+        "Role": {
+          "Fn::GetAtt": [
+            "WorkshopRole",
+            "Arn"
+          ]
+        },
+        "Handler": "index.handler",
+        "Runtime": "python3.13",
+        "MemorySize": 128,
+        "Timeout": 6,
+        "ReservedConcurrentExecutions": 3,
+        "Environment": {
+          "Variables": {
+            "WORKSHOP_TABLE": {
+              "Ref": "WorkshopState"
+            },
+            "WORKSHOP_OAUTH_ISSUER": {
+              "Ref": "OAuthIssuer"
+            },
+            "WORKSHOP_OAUTH_CLIENT": {
+              "Ref": "OAuthClientId"
+            },
+            "WORKSHOP_OAUTH_SUBJECT": {
+              "Ref": "OAuthOperatorSubject"
+            },
+            "WORKSHOP_RESOURCE_URL": {
+              "Fn::Sub": "${WorkshopApi.ApiEndpoint}/mcp"
+            }
+          }
+        },
+        "Code": {}
+      }
+    },
+    "WorkshopApi": {
+      "Type": "AWS::ApiGatewayV2::Api",
+      "Properties": {
+        "Name": {
+          "Fn::Sub": "${AWS::StackName}-mcp"
+        },
+        "ProtocolType": "HTTP"
+      }
+    },
+    "WorkshopApiStage": {
+      "Type": "AWS::ApiGatewayV2::Stage",
+      "Properties": {
+        "ApiId": {
+          "Ref": "WorkshopApi"
+        },
+        "AutoDeploy": true,
+        "StageName": "$default",
+        "DefaultRouteSettings": {
+          "ThrottlingRateLimit": 5,
+          "ThrottlingBurstLimit": 10
+        }
+      }
+    },
+    "WorkshopJwt": {
+      "Type": "AWS::ApiGatewayV2::Authorizer",
+      "Properties": {
+        "ApiId": {
+          "Ref": "WorkshopApi"
+        },
+        "Name": "ScrambleWorkshopOAuth",
+        "AuthorizerType": "JWT",
+        "IdentitySource": [
+          "$request.header.Authorization"
+        ],
+        "JwtConfiguration": {
+          "Issuer": {
+            "Ref": "OAuthIssuer"
+          },
+          "Audience": [
+            {
+              "Ref": "OAuthClientId"
+            },
+            {
+              "Fn::Sub": "${WorkshopApi.ApiEndpoint}/mcp"
+            }
+          ]
+        }
+      }
+    },
+    "WorkshopApiIntegration": {
+      "Type": "AWS::ApiGatewayV2::Integration",
+      "Properties": {
+        "ApiId": {
+          "Ref": "WorkshopApi"
+        },
+        "IntegrationType": "AWS_PROXY",
+        "IntegrationMethod": "POST",
+        "IntegrationUri": {
+          "Fn::GetAtt": [
+            "WorkshopFunction",
+            "Arn"
+          ]
+        },
+        "PayloadFormatVersion": "2.0"
+      }
+    },
+    "WorkshopPost": {
+      "Type": "AWS::ApiGatewayV2::Route",
+      "Properties": {
+        "ApiId": {
+          "Ref": "WorkshopApi"
+        },
+        "RouteKey": "POST /mcp",
+        "Target": {
+          "Fn::Sub": "integrations/${WorkshopApiIntegration}"
+        },
+        "AuthorizationType": "JWT",
+        "AuthorizerId": {
+          "Ref": "WorkshopJwt"
+        },
+        "AuthorizationScopes": [
+          "scramble-workshop/read"
+        ]
+      }
+    },
+    "WorkshopGet": {
+      "Type": "AWS::ApiGatewayV2::Route",
+      "Properties": {
+        "ApiId": {
+          "Ref": "WorkshopApi"
+        },
+        "RouteKey": "GET /mcp",
+        "Target": {
+          "Fn::Sub": "integrations/${WorkshopApiIntegration}"
+        },
+        "AuthorizationType": "JWT",
+        "AuthorizerId": {
+          "Ref": "WorkshopJwt"
+        },
+        "AuthorizationScopes": [
+          "scramble-workshop/read"
+        ]
+      }
+    },
+    "WorkshopDelete": {
+      "Type": "AWS::ApiGatewayV2::Route",
+      "Properties": {
+        "ApiId": {
+          "Ref": "WorkshopApi"
+        },
+        "RouteKey": "DELETE /mcp",
+        "Target": {
+          "Fn::Sub": "integrations/${WorkshopApiIntegration}"
+        },
+        "AuthorizationType": "JWT",
+        "AuthorizerId": {
+          "Ref": "WorkshopJwt"
+        },
+        "AuthorizationScopes": [
+          "scramble-workshop/read"
+        ]
+      }
+    },
+    "WorkshopMetadata": {
+      "Type": "AWS::ApiGatewayV2::Route",
+      "Properties": {
+        "ApiId": {
+          "Ref": "WorkshopApi"
+        },
+        "RouteKey": "GET /.well-known/oauth-protected-resource",
+        "Target": {
+          "Fn::Sub": "integrations/${WorkshopApiIntegration}"
+        },
+        "AuthorizationType": "NONE"
+      }
+    },
+    "WorkshopMetadataPath": {
+      "Type": "AWS::ApiGatewayV2::Route",
+      "Properties": {
+        "ApiId": {
+          "Ref": "WorkshopApi"
+        },
+        "RouteKey": "GET /.well-known/oauth-protected-resource/mcp",
+        "Target": {
+          "Fn::Sub": "integrations/${WorkshopApiIntegration}"
+        },
+        "AuthorizationType": "NONE"
+      }
+    },
+    "AllowWorkshopApiMcp": {
+      "Type": "AWS::Lambda::Permission",
+      "Properties": {
+        "Action": "lambda:InvokeFunction",
+        "FunctionName": {
+          "Ref": "WorkshopFunction"
+        },
+        "Principal": "apigateway.amazonaws.com",
+        "SourceArn": {
+          "Fn::Sub": "arn:${AWS::Partition}:execute-api:${AWS::Region}:${AWS::AccountId}:${WorkshopApi}/*/*/mcp"
+        }
+      }
+    },
+    "AllowWorkshopApiMetadata": {
+      "Type": "AWS::Lambda::Permission",
+      "Properties": {
+        "Action": "lambda:InvokeFunction",
+        "FunctionName": {
+          "Ref": "WorkshopFunction"
+        },
+        "Principal": "apigateway.amazonaws.com",
+        "SourceArn": {
+          "Fn::Sub": "arn:${AWS::Partition}:execute-api:${AWS::Region}:${AWS::AccountId}:${WorkshopApi}/*/GET/.well-known/oauth-protected-resource*"
+        }
+      }
+    }
+  },
+  "Outputs": {
+    "McpEndpoint": {
+      "Value": {
+        "Fn::Sub": "${WorkshopApi.ApiEndpoint}/mcp"
+      }
+    },
+    "WorkshopFunctionName": {
+      "Value": {
+        "Ref": "WorkshopFunction"
+      }
+    }
+  },
+  "Parameters": {
+    "OAuthIssuer": {
+      "Type": "String"
+    },
+    "OAuthClientId": {
+      "Type": "String"
+    },
+    "OAuthOperatorSubject": {
+      "Type": "String",
+      "NoEcho": true
+    }
+  }
+}
