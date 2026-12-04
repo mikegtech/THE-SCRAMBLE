@@ -11,6 +11,15 @@ pnpm dev
 
 Open [the local workshop](http://localhost:4340/). Without AWS configuration, the site opens with a labeled synthetic snapshot. With the server running, `pnpm test` exercises the Cognito authorization contract with fixtures and checks the desktop and mobile drawer, focus, counts, and iframe persistence. Also run `pnpm check` and `pnpm build`. Install Playwright Chromium with `pnpm exec playwright install chromium` if needed.
 
+## Public snapshot on Amplify
+
+The public demo uses the same workshop layout, simulated clock transitions, and labeled policy previews.
+
+```sh
+pnpm exec vite build --config preview/vite.config.ts
+aws amplifygen3 deploy --app the-scramble-judge-desk --prebuilt .scramble-private/static-site
+```
+
 ## Authorized AWS demo
 
 1. Provide the approved registered Quick user ARN as the private `SCRAMBLE_QUICK_USER_ARN` value. Run `python3 infra/identity/provision.py` with `SCRAMBLE_AWS_PROFILE` set to the authorized profile. It creates the dedicated Cognito pool, workspace app client, managed login, and demo operator. Keep the generated `.scramble-private/identity.env` and operator credential file local.

@@ -1,5 +1,7 @@
 # THE SCRAMBLE
 
+[Open the public Amplify demo](https://preview-fw54--the-scramble-judge-desk.amplify.app/). The hosted preview labels both policy answers as snapshots.
+
 A re:Invent workshop standby desk. It shows when a physically empty chair becomes a seat someone in the standby line can use.
 
 | Demo time, Las Vegas | Checked in | Held | Available | Standby decision |
