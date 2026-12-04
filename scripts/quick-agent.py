@@ -32,7 +32,7 @@ def aws(*args, payload=None):
 def main():
     args = argparse.ArgumentParser()
     args.add_argument('operation', choices=['setup', 'attach', 'status'])
-    args.add_argument('--connector-name', default='Workshop Status')
+    args.add_argument('--connector-name', default='Workshop Status OAuth')
     operation = args.parse_args()
     os.umask(0o077)
     private.mkdir(mode=0o700, exist_ok=True)
